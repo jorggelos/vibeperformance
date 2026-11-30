@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Vibe Performance — Contrato de API do backend</title>
+<style>
+  :root { --ink: #14161c; --muted: #5c6574; --line: #e4e7ee; --orange: #e85d04; --sand: #f6f4ef; --ok: #157a3a; --warn: #9a6700; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 11pt; line-height: 1.45; }
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  h1, h2, h3, h4 { line-height: 1.2; page-break-after: avoid; }
+  h1 { font-size: 22pt; margin: 0 0 8px; }
+  h2 { font-size: 16pt; margin: 22px 0 8px; padding-top: 4px; border-top: 3px solid var(--orange); }
+  h3 { font-size: 12.5pt; margin: 16px 0 6px; color: #1c2430; }
+  h4 { font-size: 11pt; margin: 12px 0 4px; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  li { margin: 0 0 3px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.2pt; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #f3f4f6; font-weight: 650; }
+  tr { page-break-inside: avoid; }
+  .cover { page-break-after: always; min-height: 250mm; display: flex; flex-direction: column; justify-content: space-between; background: #10140f; color: #f5f5f5; margin: -16mm -14mm 0; padding: 22mm 18mm; }
+  .cover .mark { color: var(--orange); letter-spacing: 0.22em; font-size: 11pt; font-weight: 700; }
+  .cover h1 { font-size: 34pt; color: white; max-width: 150mm; }
+  .cover p { color: #c8cdd6; max-width: 150mm; }
+  .cover .meta { color: #9298a5; font-size: 10pt; }
+  .section { page-break-before: always; }
+  .section.first { page-break-before: auto; }
+  .lead { color: var(--muted); }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 8.5pt; font-weight: 700; letter-spacing: 0.04em; }
+  .get { background: #e7f6ee; color: var(--ok); }
+  .post { background: #fff1e8; color: #9a3412; }
+  .patch { background: #eef2ff; color: #3730a3; }
+  .put { background: #f3e8ff; color: #6b21a8; }
+  .del { background: #fee4e2; color: var(--bad); }
+  .ep { margin: 0 0 14px; page-break-inside: avoid; }
+  .ep h3 { margin-bottom: 2px; }
+  .path { font-family: Consolas, monospace; font-size: 10.5pt; }
+  pre { background: var(--sand); border: 1px solid #e7e1d6; border-radius: 8px; padding: 8px 10px; font-family: Consolas, monospace; font-size: 8.4pt; line-height: 1.35; white-space: pre-wrap; margin: 6px 0 8px; page-break-inside: avoid; }
+  .note { background: #fff7ed; border-left: 3px solid var(--orange); padding: 6px 10px; margin: 8px 0 12px; }
+  .small { font-size: 9pt; color: var(--muted); }
+  .toc a { color: inherit; text-decoration: none; }
+  .toc td:first-child { width: 12mm; color: var(--orange); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div>
+    <div class="mark">VIBE PERFORMANCE</div>
+    <h1>Contrato de API do backend</h1>
+    <p>Endpoints necessários para tirar o front do mock e fazer o produto rodar de ponta a ponta: login, elenco, agenda, análise de vídeo, tracking, evolução, relatórios e configurações.</p>
+  </div>
+  <div class="meta">
+    <p>Produto: inteligência esportiva de futevôlei · Front Next.js em mock · Base <span class="mono">/api/v1</span></p>
+    <p>Documento gerado em 30 de novembro de 2026 · Idioma pt-BR · Fuso America/Sao_Paulo</p>
+    <p>70 endpoints · papéis coach e athlete · pipeline de análise incluso</p>
+  </div>
+</section>
+
+<section class="section first">
+  <h2>1. Como usar este contrato</h2>
+  <p>O front atual não chama servidor. Tudo vive em <span class="mono">src/mocks/seed.ts</span>, é lido pelo provider e gravado no <span class="mono">localStorage</span> (<span class="mono">vp-data-v1</span>). A sessão é o cookie <span class="mono">vp_session</span>. Este documento descreve a API que substitui esse mock sem mudar o que cada tela já mostra.</p>
+  <p>O front pode calcular rótulos, filtros locais e o texto de evolução. O backend é a fonte da verdade de identidade, permissão, partidas, vídeo, eventos, estatísticas, mapas e arquivos.</p>
+  <div class="note">Prefixo de todas as rotas: <strong>/api/v1</strong>. JSON em UTF-8. Datas em ISO-8601 com offset <span class="mono">-03:00</span>. Identificadores opacos gerados pelo servidor.</div>
+
+  <h3>Convenções</h3>
+  <ul>
+    <li>Autenticação: cookie httpOnly <span class="mono">vp_session</span> (SameSite=Lax, Path=/, 7 dias) e, em clientes que não usam cookie, header <span class="mono">Authorization: Bearer &lt;accessToken&gt;</span>.</li>
+    <li>Papel vem do token. O atleta nunca escolhe o próprio <span class="mono">athleteId</span> na URL do portal: o servidor usa o da sessão.</li>
+    <li>Listas paginam com <span class="mono">page</span> (1) e <span class="mono">pageSize</span> (padrão 20, máximo 100). A resposta traz <span class="mono">items</span>, <span class="mono">page</span>, <span class="mono">pageSize</span> e <span class="mono">total</span>.</li>
+    <li>Busca textual usa <span class="mono">q</span>, sem diferenciar maiúsculas.</li>
+    <li>Corpo de erro único: <span class="mono">{ "error": { "code": "SNAKE", "message": "texto para a tela", "fields": { "email": "..." } } }</span>.</li>
+    <li>Sucesso de escrita devolve o recurso atualizado. Exclusão sem corpo devolve 204.</li>
+    <li>Códigos: 200 leitura ou atualização, 201 criação, 202 job aceito, 204 sem corpo, 400 validação, 401 sem sessão, 403 papel errado, 404 não encontrado ou fora do escopo, 409 conflito, 422 regra de negócio, 429 limite, 500 falha interna.</li>
+  </ul>
+
+  <h3>Índice</h3>
+  <table class="toc">
+    <tr><td>2</td><td>Autenticação e sessão</td></tr>
+    <tr><td>3</td><td>Perfil, preferências e notificações</td></tr>
+    <tr><td>4</td><td>Atletas (treinador e portal)</td></tr>
+    <tr><td>5</td><td>Quadras e câmeras</td></tr>
+    <tr><td>6</td><td>Partidas</td></tr>
+    <tr><td>7</td><td>Análise, vídeo e eventos</td></tr>
+    <tr><td>8</td><td>Tracking, quedas e treino tático</td></tr>
+    <tr><td>9</td><td>Dashboard, evolução e relatórios</td></tr>
+    <tr><td>10</td><td>Modelo, estados, índice e quadra</td></tr>
+    <tr><td>11</td><td>Mapa de telas e checklist</td></tr>
+  </table>
+</section>
+
+<section class="section">
+  <h2>2. Autenticação e sessão</h2>
+  <p>Telas: <span class="mono">/login</span>, <span class="mono">/forgot-password</span>, botão Sair em Configurações. O login redireciona o treinador para <span class="mono">/dashboard</span> e o atleta para <span class="mono">/athlete</span>.</p>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/auth/login</span></h3>
+    <p>Entra com e-mail e senha. Senha mínima de 6 caracteres. E-mail é normalizado (trim + minúsculas).</p>
+    <pre>{ "email": "carlos.vieira@vibeperformance.app", "password": "********" }</pre>
+    <p>200</p>
+    <pre>{
+  "accessToken": "jwt",
+  "expiresAt": "2026-12-07T10:00:00-03:00",
+  "user": {
+    "id": "usr_coach_carlos",
+    "role": "coach",
+    "name": "Carlos Vieira",
+    "email": "carlos.vieira@vibeperformance.app",
+    "athleteId": null
+  }
+}</pre>
+    <p>O atleta devolve <span class="mono">role: "athlete"</span> e <span class="mono">athleteId</span> preenchido. Grava o cookie <span class="mono">vp_session</span>. 401 com mensagem <em>E-mail ou senha incorretos.</em> Não revelar se o e-mail existe.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/auth/logout</span></h3>
+    <p>Invalida a sessão atual e apaga o cookie. 204. A tela volta para <span class="mono">/login</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/auth/session</span></h3>
+    <p>Reidrata o usuário ao abrir o app. 200 devolve o mesmo objeto <span class="mono">user</span> do login. 401 se o cookie expirou.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/auth/forgot-password</span></h3>
+    <pre>{ "email": "voce@arena.com" }</pre>
+    <p>Sempre 202, mesmo se o e-mail não existir. Envia o link só quando a conta existe. O texto da tela é: <em>Se este e-mail estiver cadastrado, enviaremos as instruções.</em></p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/auth/reset-password</span></h3>
+    <pre>{ "token": "token-do-email", "password": "nova-senha" }</pre>
+    <p>Senha mínima de 8 caracteres no reset real (o login demonstrativo aceita 6). 200 sem corpo útil, 400 token inválido ou expirado. O token é de uso único e vale 1 hora.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/auth/change-password</span></h3>
+    <pre>{ "currentPassword": "atual", "newPassword": "nova" }</pre>
+    <p>Sessão obrigatória. O perfil do atleta avisa que a troca real ainda não existe; este endpoint é o que a tela passa a chamar. 204 ou 401 se a senha atual não confere.</p>
+  </div>
+
+  <h3>Regras de acesso</h3>
+  <table>
+    <tr><th>Papel</th><th>Pode</th><th>Não pode</th></tr>
+    <tr><td>coach</td><td>Elenco, agenda, análise, tracking, evolução de qualquer atleta seu, relatórios, quadras, preferências</td><td>Ver atleta de outro treinador</td></tr>
+    <tr><td>athlete</td><td>O próprio perfil, partidas com <span class="mono">publishedToAthletes = true</span> em que ele joga, a própria evolução</td><td>Elenco, criar partida, revisar evento, ver partida não liberada, tracking de outro atleta</td></tr>
+  </table>
+  <p>Recurso de outro treinador responde 404, não 403, para não vazar existência.</p>
+</section>
+
+<section class="section">
+  <h2>3. Perfil, preferências e notificações</h2>
+  <p>Tela: Configurações do treinador e perfil do atleta.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/me</span></h3>
+    <p>Treinador recebe o cadastro da arena. Atleta recebe o próprio atleta (mesmo formato de <span class="mono">GET /athlete/profile</span>).</p>
+    <pre>{
+  "id": "coach_carlos",
+  "name": "Carlos Vieira",
+  "email": "carlos.vieira@vibeperformance.app",
+  "phone": "(13) 98821-4400",
+  "arena": "Arena Vibe Santos",
+  "roleTitle": "Treinador"
+}</pre>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/me</span></h3>
+    <p>Campos editáveis na tela: <span class="mono">name</span>, <span class="mono">phone</span>, <span class="mono">arena</span>, <span class="mono">roleTitle</span>. O e-mail não muda por aqui. 200 devolve o perfil.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/me/preferences</span> · <span class="pill patch">PATCH</span> <span class="path">/me/preferences</span></h3>
+    <pre>{
+  "theme": "dark",
+  "density": "comfortable",
+  "language": "pt-BR",
+  "defaultCourtId": "court_central",
+  "notifyAnalysis": true,
+  "notifyMatches": true,
+  "notifyReports": false,
+  "weeklyDigest": true
+}</pre>
+    <p><span class="mono">theme</span>: dark | light. <span class="mono">density</span>: comfortable | compact. <span class="mono">language</span> fica pt-BR. <span class="mono">defaultCourtId</span> precisa ser uma quadra do treinador. Cada interruptor da tela envia só o campo alterado.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/notifications</span></h3>
+    <p>Lista o que os interruptores pedem para entregar de verdade. Query: <span class="mono">unread=true</span>.</p>
+    <pre>{
+  "items": [{
+    "id": "ntf_1",
+    "kind": "analysis_ready",
+    "title": "Treino de defesa analisado",
+    "body": "A partida está pronta para revisão.",
+    "href": "/match-analysis/m_defesa",
+    "read": false,
+    "createdAt": "2026-11-20T09:00:00-03:00"
+  }]
+}</pre>
+    <p><span class="mono">kind</span>: analysis_ready | match_scheduled | report_ready | weekly_digest. Só gera o tipo se a preferência correspondente estiver ligada.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/notifications/{id}/read</span></h3>
+    <p>Marca uma como lida. 204.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/notifications/read-all</span></h3>
+    <p>Marca todas como lidas. 204.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>4. Atletas</h2>
+  <h3>Treinador</h3>
+  <p>Telas: lista, detalhe, novo, edição. A lista filtra por texto (nome e e-mail), status e estilo, e mostra índice e quantidade de partidas.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes</span></h3>
+    <p>Query: <span class="mono">q</span>, <span class="mono">status</span> (active | inactive), <span class="mono">playStyle</span> (ataque | defesa | universal), <span class="mono">page</span>, <span class="mono">pageSize</span>.</p>
+    <p>Cada item inclui os campos do atleta mais <span class="mono">performance</span> (índice médio) e <span class="mono">matchCount</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/athletes</span></h3>
+    <pre>{
+  "name": "Ana Souza",
+  "email": "ana.souza@vibeperformance.app",
+  "phone": "13999990000",
+  "birthDate": "2001-03-02",
+  "city": "Santos",
+  "status": "active",
+  "playStyle": "universal",
+  "dominantSide": "direito",
+  "heightCm": 168
+}</pre>
+    <p>Validação igual ao formulário: nome com ao menos 3 caracteres; e-mail único no elenco do treinador; telefone, se vier, com ao menos 10 dígitos; data de nascimento não pode ser futura; altura inteira entre 140 e 220. 201 devolve o atleta. 409 se o e-mail já existe: <em>Já existe um atleta com este e-mail.</em> <span class="mono">notifyMatches</span> e <span class="mono">notifyReports</span> nascem true. <span class="mono">createdAt</span> é do servidor.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes/{id}</span></h3>
+    <p>Cadastro completo. 404 se não for do treinador.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/athletes/{id}</span></h3>
+    <p>Mesmo corpo do POST. Preserva notificações e <span class="mono">createdAt</span>. 409 no e-mail duplicado de outro atleta.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/athletes/{id}/status</span></h3>
+    <pre>{ "status": "inactive" }</pre>
+    <p>Ativa ou desativa sem reenviar o cadastro inteiro. A tela de detalhe usa isso.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes/{id}/summary</span></h3>
+    <p>Alimenta o detalhe: agregados, vitórias e derrotas, últimas partidas.</p>
+    <pre>{
+  "performance": 87,
+  "offense": 81,
+  "defense": 74,
+  "matches": 8,
+  "points": 42,
+  "aces": 6,
+  "attacks": 30,
+  "attackPoints": 18,
+  "defenses": 22,
+  "successfulDefenses": 16,
+  "errors": 4,
+  "record": { "wins": 5, "losses": 3 },
+  "recentMatches": [ { "id": "m_defesa", "name": "Treino de defesa", "scheduledAt": "2026-10-28T19:00:00-03:00", "score": "2–1", "matchStatus": "finished" } ]
+}</pre>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes/{id}/matches</span></h3>
+    <p>Partidas em que o atleta está em <span class="mono">athleteIds</span>, da mais recente para a mais antiga.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes/{id}/evolution</span></h3>
+    <p>Série mensal. Query <span class="mono">from=2026-06</span>. Ver seção 9.</p>
+  </div>
+
+  <h3>Portal do atleta</h3>
+  <p>O atleta só vê partidas em que joga e que o treinador publicou. Detalhe de partida não publicada responde 404 com a mensagem <em>Ela não foi liberada para o seu perfil.</em></p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athlete/home</span></h3>
+    <pre>{
+  "athlete": { "id": "ath_rafael", "name": "Rafael Mendes" },
+  "aggregate": { "performance": 87, "matches": 6, "offense": 80, "defense": 72 },
+  "nextMatch": null,
+  "latestHighlight": { "id": "m_saque", "name": "Treino de saque", "coachHighlights": "..." },
+  "recentMatches": []
+}</pre>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athlete/profile</span> · <span class="pill patch">PATCH</span> <span class="path">/athlete/profile</span></h3>
+    <p>Leitura devolve o atleta. Escrita aceita só <span class="mono">phone</span>, <span class="mono">city</span>, <span class="mono">notifyMatches</span>, <span class="mono">notifyReports</span>. Telefone vazio é permitido; se preenchido, mínimo de 10 dígitos. O atleta não altera estilo, status nem e-mail por esta rota.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athlete/matches</span></h3>
+    <p>Somente publicadas, mais recentes primeiro.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athlete/matches/{id}</span></h3>
+    <p>Partida publicada + placar + estatística do próprio atleta + destaques do treinador. Sem eventos de baixa confiança e sem ações de revisão.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athlete/evolution</span></h3>
+    <p>A mesma série de <span class="mono">/athletes/{id}/evolution</span>, travada no atleta da sessão.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>5. Quadras e câmeras</h2>
+  <p>Tela: Configurações. A câmera hoje só mostra o estado. O backend precisa do cadastro e do batimento de vida para a análise saber de onde veio o vídeo.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/courts</span> · <span class="pill post">POST</span> <span class="path">/courts</span></h3>
+    <pre>{ "name": "Arena Central", "location": "Santos · orla", "indoor": false }</pre>
+    <p>Nome e local com ao menos 3 caracteres. 201 devolve a quadra com <span class="mono">id</span>.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/courts/{id}</span></h3>
+    <p>Mesmo corpo. 200.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill del">DELETE</span> <span class="path">/courts/{id}</span></h3>
+    <p>422 se existir partida nesta quadra: <em>Esta quadra já está ligada a partidas e não pode ser removida.</em> Se for a quadra padrão, a preferência passa para outra quadra restante ou fica vazia. Remove também as câmeras desta quadra. 204.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/cameras</span></h3>
+    <p>Query <span class="mono">courtId</span>. O wizard de partida lista só as câmeras da quadra escolhida.</p>
+    <pre>{
+  "id": "cam_central_norte",
+  "name": "Câmera Norte",
+  "courtId": "court_central",
+  "angle": "Fundo da quadra",
+  "status": "online"
+}</pre>
+    <p><span class="mono">status</span>: online | offline | maintenance.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/cameras</span> · <span class="pill get">GET</span> <span class="path">/cameras/{id}</span> · <span class="pill patch">PATCH</span> <span class="path">/cameras/{id}</span> · <span class="pill del">DELETE</span> <span class="path">/cameras/{id}</span></h3>
+    <p>Cadastro administrativo. A câmera pertence a uma quadra do treinador. Não apagar câmera ligada a partida já gravada: 422.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/cameras/{id}/heartbeat</span></h3>
+    <p>Chamada da Vibe Play, autenticada por chave de dispositivo, não pela sessão do treinador.</p>
+    <pre>{ "status": "online", "seenAt": "2026-11-30T09:00:00-03:00" }</pre>
+  </div>
+</section>
+
+<section class="section">
+  <h2>6. Partidas</h2>
+  <p>Telas: lista, nova partida (5 passos), detalhe. Filtros da lista: texto, status da partida, quadra.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches</span></h3>
+    <p>Query: <span class="mono">q</span>, <span class="mono">matchStatus</span> (scheduled | in_progress | finished), <span class="mono">analysisStatus</span>, <span class="mono">courtId</span>, <span class="mono">athleteId</span>, <span class="mono">from</span>, <span class="mono">to</span>, <span class="mono">page</span>. Ordenação padrão: <span class="mono">scheduledAt</span> decrescente. Cada item traz nomes das duplas, quadra, placar resumido (<span class="mono">2–1</span> ou <span class="mono">Sem placar</span>) e os dois status.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/matches</span></h3>
+    <pre>{
+  "name": "Treino tático",
+  "date": "2026-11-21",
+  "time": "19:00",
+  "courtId": "court_central",
+  "cameraId": "cam_central_norte",
+  "athleteIds": ["ath_a", "ath_b", "ath_c", "ath_d"],
+  "pairA": ["ath_a", "ath_b"],
+  "pairB": ["ath_c", "ath_d"],
+  "notes": "Foco na linha de 3."
+}</pre>
+    <p>Regras do wizard, recusadas com 422:</p>
+    <ul>
+      <li>Nome, data e horário obrigatórios. Nome com ao menos 3 caracteres. Data e hora formam <span class="mono">scheduledAt</span> em America/Sao_Paulo.</li>
+      <li>Quadra e câmera obrigatórias. A câmera precisa pertencer à quadra. Mensagem: <em>A câmera precisa pertencer à quadra escolhida.</em></li>
+      <li>Exatamente quatro atletas distintos do elenco do treinador, ativos. Mensagem: <em>Selecione quatro atletas diferentes.</em></li>
+      <li>Dupla A com dois atletas distintos. Dupla B é o par restante. As duas duplas usam os quatro escolhidos, sem repetir. Mensagem: <em>As duplas precisam usar os quatro atletas selecionados.</em></li>
+    </ul>
+    <p>Estado inicial: <span class="mono">matchStatus = scheduled</span>, <span class="mono">analysisStatus = none</span>, <span class="mono">sets = []</span>, <span class="mono">publishedToAthletes = false</span>, <span class="mono">durationSec = 0</span> até existir vídeo. 201 devolve a partida com os pares criados (<span class="mono">side</span> A e B, rótulos Dupla A e Dupla B).</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}</span></h3>
+    <p>Partida, pares com nomes, quadra, câmera, placar, publicação e destaques. O detalhe liga para análise e para tracking.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/matches/{id}</span></h3>
+    <p>Atualiza nome, horário, notas, quadra e câmera enquanto <span class="mono">matchStatus = scheduled</span>. Depois de iniciada, só notas e destaques. 422 fora dessa janela.</p>
+  </div>
+  <div class="ep">
+    <h3><span class="pill del">DELETE</span> <span class="path">/matches/{id}</span></h3>
+    <p>Só partida agendada, sem vídeo e sem análise. 422 caso contrário. 204.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/matches/{id}/publish</span> · <span class="pill post">POST</span> <span class="path">/matches/{id}/unpublish</span></h3>
+    <p>Liga ou desliga <span class="mono">publishedToAthletes</span>. É o interruptor do detalhe. Publicar notifica os quatro atletas se <span class="mono">notifyMatches</span> estiver ligado no atleta e no treinador. 200 devolve a partida.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/matches/{id}/status</span></h3>
+    <pre>{ "matchStatus": "in_progress" }</pre>
+    <p>Transições permitidas: scheduled → in_progress → finished. Não voltar de finished. Ao terminar, a análise pode ser enfileirada.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill put">PUT</span> <span class="path">/matches/{id}/score</span></h3>
+    <pre>{ "sets": [ { "pairA": 18, "pairB": 16 }, { "pairA": 15, "pairB": 17 } ] }</pre>
+    <p>Substitui o placar. Cada set tem inteiros ≥ 0. O resumo <span class="mono">2–1</span> conta sets em que um lado fez mais pontos. Sets empatados não contam. Sem sets, o rótulo é <em>Sem placar</em>. Vitória do atleta só entra no retrospecto se a partida está finished.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/matches/{id}/highlights</span></h3>
+    <pre>{ "coachHighlights": "Rafael achou o ace curto atrás da linha de 3." }</pre>
+    <p>Texto que o atleta vê na partida publicada.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>7. Análise, vídeo e eventos</h2>
+  <p>Telas: lista de análise e detalhe com player, linha do tempo, eventos e revisão. O player hoje não tem arquivo de vídeo: ele avança um relógio até <span class="mono">durationSec</span> e destaca o evento cujo <span class="mono">timeSec</span> já passou e que não foi descartado. O backend entrega a URL do vídeo e os eventos.</p>
+  <p>Limiar de baixa confiança usado na tela: <strong>0,70</strong>. Evento abaixo disso, e ainda sem revisão <span class="mono">dismissed</span>, aparece no bloco de revisão.</p>
+
+  <h3>Estados da análise</h3>
+  <table>
+    <tr><th>analysisStatus</th><th>Significado na tela</th><th>Quem muda</th></tr>
+    <tr><td>none</td><td>Sem análise</td><td>Partida criada, ainda sem job</td></tr>
+    <tr><td>awaiting_processing</td><td>Aguardando processamento</td><td>Job criado, vídeo ainda na fila</td></tr>
+    <tr><td>in_analysis</td><td>Em análise</td><td>Worker processando</td></tr>
+    <tr><td>needs_review</td><td>Revisão necessária</td><td>Há evento com confiança &lt; 0,70 sem revisão</td></tr>
+    <tr><td>analyzed</td><td>Analisada</td><td>Processamento terminou e não há pendência, ou o treinador revisou todas</td></tr>
+  </table>
+  <p>Confirmar ou descartar um evento não recalcula o placar sozinho. O placar oficial continua o de <span class="mono">PUT /matches/{id}/score</span>. A estatística do atleta pode ser reprocessada quando o treinador pede, pelo job.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/analysis</span></h3>
+    <p>Lista de partidas para a tela de análise, mais recentes primeiro, com os dois status. Query <span class="mono">analysisStatus</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/analysis</span></h3>
+    <pre>{
+  "match": { "id": "m_defesa", "name": "Treino de defesa", "analysisStatus": "needs_review", "durationSec": 1680 },
+  "video": { "status": "ready", "url": "https://cdn.../m_defesa.mp4", "posterUrl": "https://cdn.../poster.jpg" },
+  "events": [],
+  "lowConfidence": [],
+  "stats": []
+}</pre>
+    <p>Uma chamada basta para montar o detalhe. <span class="mono">lowConfidence</span> já vem filtrada (confiança &lt; 0,70 e review diferente de dismissed).</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/matches/{id}/video</span></h3>
+    <p>Duas formas. Upload direto do treinador: <span class="mono">multipart/form-data</span> campo <span class="mono">file</span> (mp4 ou mov, tamanho máximo combinado com a infra). Ou vínculo com a gravação da câmera:</p>
+    <pre>{ "source": "camera", "cameraId": "cam_central_norte", "startedAt": "2026-11-21T19:00:00-03:00", "endedAt": "2026-11-21T19:40:00-03:00" }</pre>
+    <p>201 devolve <span class="mono">{ "videoId": "vid_1", "status": "uploaded" }</span>. Preenche <span class="mono">durationSec</span> quando o arquivo é aceito. Não abre stream no navegador além da URL assinada.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/video</span></h3>
+    <p>URL assinada de curta duração, poster e duração. 404 se ainda não há arquivo. O player usa <span class="mono">url</span> como <span class="mono">src</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/matches/{id}/analysis/jobs</span></h3>
+    <pre>{ "videoId": "vid_1" }</pre>
+    <p>202. Cria o job, muda <span class="mono">analysisStatus</span> para <span class="mono">awaiting_processing</span> e devolve <span class="mono">{ "jobId": "job_1", "status": "queued" }</span>. Só um job ativo por partida. 409 se já houver job queued ou running.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/analysis/jobs/{id}</span></h3>
+    <pre>{ "id": "job_1", "matchId": "m_defesa", "status": "running", "progress": 0.4, "error": null }</pre>
+    <p><span class="mono">status</span>: queued | running | succeeded | failed. A tela pode consultar enquanto o status da partida estiver em awaiting_processing ou in_analysis.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/internal/analysis/callback</span></h3>
+    <p>Só o worker, com chave interna. Não é chamada do navegador.</p>
+    <pre>{
+  "jobId": "job_1",
+  "status": "succeeded",
+  "durationSec": 1680,
+  "events": [{
+    "timeSec": 186,
+    "type": "defense",
+    "athleteId": "ath_bruno",
+    "confidence": 0.88,
+    "label": "Defesa de peito de Bruno no meio da quadra",
+    "point": { "x": 28.4, "y": 61.0 }
+  }],
+  "stats": [],
+  "movement": [],
+  "ballDrops": []
+}</pre>
+    <p>Substitui eventos, estatísticas, mapas e quedas daquela partida gerados por job anterior. Evento com confiança &lt; 0,70 deixa a partida em <span class="mono">needs_review</span>. Senão, <span class="mono">analyzed</span>. Falha do job volta a partida para <span class="mono">needs_review</span> com <span class="mono">error</span> gravado no job e não apaga um resultado anterior que já estava analyzed.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/events</span></h3>
+    <p>Eventos ordenados por <span class="mono">timeSec</span>. Query <span class="mono">type</span> e <span class="mono">athleteId</span>.</p>
+    <pre>{
+  "id": "e30",
+  "matchId": "m_defesa",
+  "timeSec": 260,
+  "type": "attack",
+  "athleteId": "ath_rafael",
+  "confidence": 0.86,
+  "label": "Rafael ataca no espaço deixado por Mateus",
+  "review": null
+}</pre>
+    <p><span class="mono">type</span>: ace | attack | defense | error | point | serve. <span class="mono">confidence</span> de 0 a 1. <span class="mono">review</span>: null | confirmed | dismissed.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/matches/{id}/events</span></h3>
+    <p>Inclusão manual pelo treinador, com <span class="mono">confidence: 1</span> e <span class="mono">review: "confirmed"</span>. Mesmos campos, sem id. O atleta precisa estar na partida. <span class="mono">timeSec</span> entre 0 e <span class="mono">durationSec</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill patch">PATCH</span> <span class="path">/events/{id}</span></h3>
+    <p>Corrige tipo, atleta, segundo ou rótulo. Não apaga a confiança original; pode gravar <span class="mono">editedByCoach: true</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/events/{id}/review</span></h3>
+    <pre>{ "review": "confirmed" }</pre>
+    <p><span class="mono">confirmed</span> ou <span class="mono">dismissed</span>. É o botão Confirmar / Descartar. Evento descartado some da linha do tempo do player e da lista de baixa confiança, mas continua no histórico com opacidade. Quando não restar evento abaixo de 0,70 sem descarte, a partida passa a <span class="mono">analyzed</span>.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/stats</span> · <span class="pill put">PUT</span> <span class="path">/matches/{id}/stats</span></h3>
+    <p>Uma linha por atleta da partida. O PUT substitui o conjunto. O índice <span class="mono">performance</span> é calculado no servidor com a fórmula da seção 10. O cliente pode exibir, não inventar outro número.</p>
+    <pre>{
+  "matchId": "m_defesa",
+  "athleteId": "ath_rafael",
+  "points": 8,
+  "aces": 2,
+  "attacks": 7,
+  "attackPoints": 5,
+  "defenses": 3,
+  "successfulDefenses": 2,
+  "errors": 1,
+  "performance": 84
+}</pre>
+  </div>
+</section>
+
+<section class="section">
+  <h2>8. Tracking, quedas e treino tático</h2>
+  <p>Tela: Player Tracking. O mapa é a quadra de 18 m × 9 m em vista superior. Coordenadas de 0 a 100: eixo X do fundo A ao fundo B, eixo Y de uma lateral à outra. A rede está em X = 50. A linha de 3 m fica a 3 m da rede, em X = 33,33 no lado A e X = 66,67 no lado B.</p>
+  <p>A faixa dos 3 m é a área entre a linha e a rede. O ataque (chute) sai com o atleta atrás da linha. A defesa usa a linha para separar curtinha e fundo.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/movement</span></h3>
+    <p>Query <span class="mono">athleteId</span> repetível para o atleta principal e o de comparação. Só partida finished com análise concluída. Sem mapa: a tela mostra o estado vazio.</p>
+    <pre>{
+  "matchId": "m_defesa",
+  "athleteId": "ath_rafael",
+  "heat": [{ "x": 32.1, "y": 48.0, "value": 0.8 }],
+  "trajectory": [{ "x": 30.0, "y": 20.0 }],
+  "distanceM": 274,
+  "sprints": 16,
+  "avgSpeedKmh": 5.5,
+  "zoneAttackPct": 65
+}</pre>
+    <p><span class="mono">heat[].value</span> de 0 a 1. <span class="mono">zoneAttackPct</span> é a parcela do deslocamento à frente da linha de 3 m do lado desse atleta. Trajetória e calor usam o mesmo 0–100.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/movement/{athleteId}</span></h3>
+    <p>O mesmo objeto, para um atleta. 404 se ele não jogou a partida.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/ball-drops</span></h3>
+    <p>Quedas e contatos que a tela desenha em cima da quadra. Hoje o front inventa a posição a partir do evento. No produto real o worker manda a coordenada.</p>
+    <pre>{
+  "items": [{
+    "id": "drop_e30",
+    "eventId": "e30",
+    "athleteId": "ath_rafael",
+    "kind": "attack",
+    "x": 58.2,
+    "y": 71.0,
+    "label": "Rafael ataca no espaço deixado por Mateus",
+    "inThreeMeter": true
+  }],
+  "summary": { "insideThreeMeter": 1, "deep": 0, "outside": 1 }
+}</pre>
+    <p><span class="mono">kind</span> igual ao tipo do evento, exceto <span class="mono">point</span>, que não vira marca. Defesa é contato (anel), não queda que encerra o ponto, e fica de fora do resumo. Ace, ataque e saque caem no lado adversário. Erro para fora pode ter X ou Y fora de 0–100 (margem da quadra) e entra em <span class="mono">outside</span>. <span class="mono">inThreeMeter</span> é verdadeiro quando a marca está entre a linha de 3 m e a rede.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/matches/{id}/tactical-board</span> · <span class="pill put">PUT</span> <span class="path">/matches/{id}/tactical-board</span></h3>
+    <p>A marcação de posições hoje mora só no navegador. Para o treino não se perder ao trocar de partida, o servidor guarda o quadro.</p>
+    <pre>{
+  "attackSide": "A",
+  "activeLine": "attack",
+  "positions": [
+    { "id": "pos_1", "x": 20, "y": 50, "zone": "Fundo do ataque" }
+  ]
+}</pre>
+    <p><span class="mono">attackSide</span>: A | B. <span class="mono">activeLine</span>: attack | defense. X e Y de 0 a 100. O rótulo da zona pode ser recalculado no cliente; o servidor guarda o ponto.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>9. Dashboard, evolução e relatórios</h2>
+  <p>O dashboard pode ser montado no cliente se o front receber elenco, partidas, stats e série mensal. Para não baixar o banco inteiro, o backend oferece o recorte pronto.</p>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/dashboard</span></h3>
+    <pre>{
+  "coachName": "Carlos Vieira",
+  "arena": "Arena Vibe Santos",
+  "counts": { "athletes": 8, "activeAthletes": 7, "matches": 12, "awaitingAnalysis": 3, "analyzed": 6, "overallPerformance": 78 },
+  "squadMonthly": [{ "month": "2026-06", "performance": 74, "offense": 70, "defense": 76 }],
+  "matchesByMonth": [{ "month": "2026-10", "total": 4 }],
+  "analysisDistribution": [{ "key": "analyzed", "name": "Analisadas", "value": 6 }],
+  "indicatorComparison": [{ "id": "ath_rafael", "name": "Rafael", "offense": 85, "defense": 75, "matches": 6 }],
+  "featuredAthletes": [{ "athleteId": "ath_rafael", "name": "Rafael Mendes", "performance": 87 }],
+  "latestMatches": [],
+  "activity": [{ "id": "match-m_defesa", "at": "2026-10-28T19:00:00-03:00", "title": "Treino de defesa", "description": "Arena Central · Rafael / Bruno x Lucas / Mateus", "href": "/matches/m_defesa", "kind": "match" }]
+}</pre>
+    <p>Aguardando análise soma awaiting_processing, in_analysis e needs_review. Destaques são os 3 ativos com maior índice e ao menos uma partida. Comparativo são os 5 com mais partidas, ordenados por offense + defense. Atividade são as 6 ocorrências mais recentes entre partidas e cadastros.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/athletes/{id}/evolution</span></h3>
+    <p>Query <span class="mono">period</span>: 30d | 90d | season. A temporada começa em <span class="mono">2026-06-01T00:00:00-03:00</span>. 30d e 90d contam para trás a partir de agora.</p>
+    <pre>{
+  "athleteId": "ath_rafael",
+  "period": "season",
+  "monthly": [{
+    "month": "2026-11",
+    "performance": 87,
+    "offense": 88,
+    "defense": 78,
+    "consistency": 84
+  }]
+}</pre>
+    <p>Mês no formato <span class="mono">AAAA-MM</span>. O texto de destaque e atenção pode continuar no front (<span class="mono">evolutionInsights</span>): compara o último mês com o anterior e os últimos 3 meses com o trimestre anterior. O backend só garante a série.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/reports/athlete</span></h3>
+    <p>Query obrigatória <span class="mono">athleteId</span> e <span class="mono">period</span>. Partidas finished do período, agregado das estatísticas dessas partidas e a série mensal. É a aba individual.</p>
+    <pre>{
+  "athlete": { "id": "ath_rafael", "name": "Rafael Mendes" },
+  "period": "season",
+  "from": "2026-06-01T00:00:00-03:00",
+  "aggregate": { "matches": 6, "points": 40, "aces": 5, "attacks": 28, "attackPoints": 18, "defenses": 14, "successfulDefenses": 10, "errors": 3, "performance": 86, "offense": 64, "defense": 71 },
+  "matches": [],
+  "monthly": [],
+  "notes": { "highlights": [], "attention": [] }
+}</pre>
+    <p><span class="mono">offense</span> e <span class="mono">defense</span> do agregado são percentuais: pontos de ataque / ataques, defesas certas / defesas. <span class="mono">notes</span> pode vir pronto ou ficar no cliente.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/reports/compare</span></h3>
+    <p>Query <span class="mono">athleteId</span>, <span class="mono">secondId</span>, <span class="mono">period</span>. Dois agregados no mesmo formato, para a aba comparativa.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill get">GET</span> <span class="path">/reports/match/{matchId}</span></h3>
+    <p>Aba da partida: placar, quatro linhas de estatística, eventos confirmados. Evento descartado não entra no PDF.</p>
+  </div>
+
+  <div class="ep">
+    <h3><span class="pill post">POST</span> <span class="path">/reports/pdf</span></h3>
+    <pre>{ "kind": "athlete", "athleteId": "ath_rafael", "period": "season" }</pre>
+    <p><span class="mono">kind</span>: athlete | compare | match. Compare exige <span class="mono">secondId</span>. Match exige <span class="mono">matchId</span>. 200 com <span class="mono">Content-Type: application/pdf</span> e <span class="mono">Content-Disposition: attachment</span>. Enquanto isso não existir, a tela segue abrindo a impressão do navegador. Quando existir, o botão Exportar PDF baixa este arquivo. O PDF leva a logo wordmark e o recorte escolhido.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>10. Modelo, estados e quadra</h2>
+  <h3>Recursos</h3>
+  <table>
+    <tr><th>Recurso</th><th>Campos que o front já usa</th></tr>
+    <tr><td>User</td><td>id, role (coach | athlete), name, email, athleteId?</td></tr>
+    <tr><td>Coach</td><td>id, name, email, phone, arena, roleTitle</td></tr>
+    <tr><td>Athlete</td><td>id, coachId, name, email, phone?, birthDate?, city?, status, createdAt, playStyle, dominantSide, heightCm?, notifyMatches, notifyReports</td></tr>
+    <tr><td>Court</td><td>id, name, location, indoor</td></tr>
+    <tr><td>Camera</td><td>id, name, courtId, angle, status</td></tr>
+    <tr><td>Match</td><td>id, name, scheduledAt, courtId, cameraId, athleteIds[4], pairs[2], matchStatus, analysisStatus, sets[], notes?, publishedToAthletes, coachHighlights?, durationSec</td></tr>
+    <tr><td>Pair</td><td>id, label, athleteIds[2], side A | B</td></tr>
+    <tr><td>SetScore</td><td>pairA, pairB</td></tr>
+    <tr><td>MatchAthleteStats</td><td>matchId, athleteId, points, aces, attacks, attackPoints, defenses, successfulDefenses, errors, performance</td></tr>
+    <tr><td>MatchEvent</td><td>id, matchId, timeSec, type, athleteId, confidence, label, review?</td></tr>
+    <tr><td>MovementMap</td><td>matchId, athleteId, heat[], trajectory[], distanceM, sprints, avgSpeedKmh, zoneAttackPct</td></tr>
+    <tr><td>MonthlyPerformance</td><td>athleteId, month, performance, offense, defense, consistency</td></tr>
+    <tr><td>Preferences</td><td>theme, density, language, defaultCourtId, notifyAnalysis, notifyMatches, notifyReports, weeklyDigest</td></tr>
+  </table>
+
+  <h3>Índice de performance</h3>
+  <p>O servidor calcula e devolve <span class="mono">performance</span>. O front não recalcula para não divergir.</p>
+  <pre>offense = attacks == 0 ? 0 : attackPoints / attacks
+defense = defenses == 0 ? 0 : successfulDefenses / defenses
+raw = 48 + offense * 32 + defense * 28
+    + min(aces, 6) * 1.6
+    + min(points, 24) * 0.35
+    - errors * 1.4
+performance = round(min(99, max(35, raw)))</pre>
+  <p>O agregado de várias partidas soma os contadores e tira a média aritmética do índice. Offense e defense do agregado são as taxas do total, em percentual inteiro, não a média dos índices.</p>
+
+  <h3>Quadra</h3>
+  <ul>
+    <li>Comprimento 18 m (X), largura 9 m (Y). Rede no meio, X = 50%.</li>
+    <li>Linha de 3 m do lado A em 33,33%. Linha de 3 m do lado B em 66,67%.</li>
+    <li>Faixa dos 3 m: entre a linha e a rede, nos dois lados.</li>
+    <li>Fundo: da linha de 3 m até a linha de fundo.</li>
+    <li>Marca com X &lt; 0, X &gt; 100, Y &lt; 0 ou Y &gt; 100 é bola fora.</li>
+    <li>Quem ataca é um lado escolhido no quadro tático (<span class="mono">attackSide</span>). A geometria das linhas não muda; só o rótulo ataque/defesa troca de lado.</li>
+  </ul>
+
+  <h3>O que o worker de análise precisa devolver</h3>
+  <ol>
+    <li>Eventos com segundo, tipo, atleta, confiança e rótulo em português.</li>
+    <li>Ponto da queda ou do contato, em 0–100, ligado ao evento.</li>
+    <li>Estatística por atleta da partida.</li>
+    <li>Mapa de calor, trajetória, distância, sprints, velocidade média e percentual à frente da linha de 3 m.</li>
+    <li>Duração real do vídeo.</li>
+  </ol>
+  <p>Sem essas cinco saídas, a análise abre vazia, o tracking mostra o estado vazio e o relatório de partida fica sem números.</p>
+</section>
+
+<section class="section">
+  <h2>11. Mapa de telas e checklist</h2>
+  <table>
+    <tr><th>Tela</th><th>Endpoints</th></tr>
+    <tr><td>/login</td><td>POST /auth/login</td></tr>
+    <tr><td>/forgot-password</td><td>POST /auth/forgot-password, POST /auth/reset-password</td></tr>
+    <tr><td>/dashboard</td><td>GET /dashboard</td></tr>
+    <tr><td>/athletes</td><td>GET /athletes</td></tr>
+    <tr><td>/athletes/new e /athletes/{id}/edit</td><td>POST /athletes, PATCH /athletes/{id}</td></tr>
+    <tr><td>/athletes/{id}</td><td>GET /athletes/{id}, GET /athletes/{id}/summary, PATCH /athletes/{id}/status</td></tr>
+    <tr><td>/matches</td><td>GET /matches</td></tr>
+    <tr><td>/matches/new</td><td>GET /athletes, GET /courts, GET /cameras, POST /matches</td></tr>
+    <tr><td>/matches/{id}</td><td>GET /matches/{id}, POST publish e unpublish</td></tr>
+    <tr><td>/match-analysis</td><td>GET /analysis</td></tr>
+    <tr><td>/match-analysis/{id}</td><td>GET /matches/{id}/analysis, GET /matches/{id}/video, POST /events/{id}/review</td></tr>
+    <tr><td>/player-tracking</td><td>GET /matches, GET movement, GET ball-drops, GET e PUT tactical-board</td></tr>
+    <tr><td>/athlete-evolution</td><td>GET /athletes, GET /athletes/{id}/evolution</td></tr>
+    <tr><td>/reports</td><td>GET /reports/athlete, /reports/compare, /reports/match/{id}, POST /reports/pdf</td></tr>
+    <tr><td>/settings</td><td>GET e PATCH /me, preferences, courts, cameras, POST /auth/logout</td></tr>
+    <tr><td>/athlete</td><td>GET /athlete/home</td></tr>
+    <tr><td>/athlete/matches e /{id}</td><td>GET /athlete/matches, GET /athlete/matches/{id}</td></tr>
+    <tr><td>/athlete/evolution</td><td>GET /athlete/evolution</td></tr>
+    <tr><td>/athlete/profile</td><td>GET e PATCH /athlete/profile, POST /auth/change-password</td></tr>
+  </table>
+
+  <h3>Fora do navegador, obrigatório para a análise rodar</h3>
+  <ul>
+    <li>POST /cameras/{id}/heartbeat — presença da Vibe Play.</li>
+    <li>POST /matches/{id}/video — arquivo ou trecho da câmera.</li>
+    <li>POST /matches/{id}/analysis/jobs — fila.</li>
+    <li>GET /analysis/jobs/{id} — progresso.</li>
+    <li>POST /internal/analysis/callback — resultado do worker.</li>
+    <li>GET /notifications — entrega do que as preferências ligaram.</li>
+  </ul>
+
+  <h3>Catálogo numerado</h3>
+  <table>
+    <tr><th>#</th><th>Método</th><th>Caminho</th></tr>
+    <tr><td>1</td><td>POST</td><td>/auth/login</td></tr>
+    <tr><td>2</td><td>POST</td><td>/auth/logout</td></tr>
+    <tr><td>3</td><td>GET</td><td>/auth/session</td></tr>
+    <tr><td>4</td><td>POST</td><td>/auth/forgot-password</td></tr>
+    <tr><td>5</td><td>POST</td><td>/auth/reset-password</td></tr>
+    <tr><td>6</td><td>POST</td><td>/auth/change-password</td></tr>
+    <tr><td>7</td><td>GET</td><td>/me</td></tr>
+    <tr><td>8</td><td>PATCH</td><td>/me</td></tr>
+    <tr><td>9</td><td>GET</td><td>/me/preferences</td></tr>
+    <tr><td>10</td><td>PATCH</td><td>/me/preferences</td></tr>
+    <tr><td>11</td><td>GET</td><td>/notifications</td></tr>
+    <tr><td>12</td><td>POST</td><td>/notifications/{id}/read</td></tr>
+    <tr><td>13</td><td>POST</td><td>/notifications/read-all</td></tr>
+    <tr><td>14</td><td>GET</td><td>/athletes</td></tr>
+    <tr><td>15</td><td>POST</td><td>/athletes</td></tr>
+    <tr><td>16</td><td>GET</td><td>/athletes/{id}</td></tr>
+    <tr><td>17</td><td>PATCH</td><td>/athletes/{id}</td></tr>
+    <tr><td>18</td><td>PATCH</td><td>/athletes/{id}/status</td></tr>
+    <tr><td>19</td><td>GET</td><td>/athletes/{id}/summary</td></tr>
+    <tr><td>20</td><td>GET</td><td>/athletes/{id}/matches</td></tr>
+    <tr><td>21</td><td>GET</td><td>/athletes/{id}/evolution</td></tr>
+    <tr><td>22</td><td>GET</td><td>/athlete/home</td></tr>
+    <tr><td>23</td><td>GET</td><td>/athlete/profile</td></tr>
+    <tr><td>24</td><td>PATCH</td><td>/athlete/profile</td></tr>
+    <tr><td>25</td><td>GET</td><td>/athlete/matches</td></tr>
+    <tr><td>26</td><td>GET</td><td>/athlete/matches/{id}</td></tr>
+    <tr><td>27</td><td>GET</td><td>/athlete/evolution</td></tr>
+    <tr><td>28</td><td>GET</td><td>/courts</td></tr>
+    <tr><td>29</td><td>POST</td><td>/courts</td></tr>
+    <tr><td>30</td><td>PATCH</td><td>/courts/{id}</td></tr>
+    <tr><td>31</td><td>DELETE</td><td>/courts/{id}</td></tr>
+    <tr><td>32</td><td>GET</td><td>/cameras</td></tr>
+    <tr><td>33</td><td>POST</td><td>/cameras</td></tr>
+    <tr><td>34</td><td>GET</td><td>/cameras/{id}</td></tr>
+    <tr><td>35</td><td>PATCH</td><td>/cameras/{id}</td></tr>
+    <tr><td>36</td><td>DELETE</td><td>/cameras/{id}</td></tr>
+    <tr><td>37</td><td>POST</td><td>/cameras/{id}/heartbeat</td></tr>
+    <tr><td>38</td><td>GET</td><td>/matches</td></tr>
+    <tr><td>39</td><td>POST</td><td>/matches</td></tr>
+    <tr><td>40</td><td>GET</td><td>/matches/{id}</td></tr>
+    <tr><td>41</td><td>PATCH</td><td>/matches/{id}</td></tr>
+    <tr><td>42</td><td>DELETE</td><td>/matches/{id}</td></tr>
+    <tr><td>43</td><td>POST</td><td>/matches/{id}/publish</td></tr>
+    <tr><td>44</td><td>POST</td><td>/matches/{id}/unpublish</td></tr>
+    <tr><td>45</td><td>PATCH</td><td>/matches/{id}/status</td></tr>
+    <tr><td>46</td><td>PUT</td><td>/matches/{id}/score</td></tr>
+    <tr><td>47</td><td>PATCH</td><td>/matches/{id}/highlights</td></tr>
+    <tr><td>48</td><td>GET</td><td>/analysis</td></tr>
+    <tr><td>49</td><td>GET</td><td>/matches/{id}/analysis</td></tr>
+    <tr><td>50</td><td>POST</td><td>/matches/{id}/video</td></tr>
+    <tr><td>51</td><td>GET</td><td>/matches/{id}/video</td></tr>
+    <tr><td>52</td><td>POST</td><td>/matches/{id}/analysis/jobs</td></tr>
+    <tr><td>53</td><td>GET</td><td>/analysis/jobs/{id}</td></tr>
+    <tr><td>54</td><td>POST</td><td>/internal/analysis/callback</td></tr>
+    <tr><td>55</td><td>GET</td><td>/matches/{id}/events</td></tr>
+    <tr><td>56</td><td>POST</td><td>/matches/{id}/events</td></tr>
+    <tr><td>57</td><td>PATCH</td><td>/events/{id}</td></tr>
+    <tr><td>58</td><td>POST</td><td>/events/{id}/review</td></tr>
+    <tr><td>59</td><td>GET</td><td>/matches/{id}/stats</td></tr>
+    <tr><td>60</td><td>PUT</td><td>/matches/{id}/stats</td></tr>
+    <tr><td>61</td><td>GET</td><td>/matches/{id}/movement</td></tr>
+    <tr><td>62</td><td>GET</td><td>/matches/{id}/movement/{athleteId}</td></tr>
+    <tr><td>63</td><td>GET</td><td>/matches/{id}/ball-drops</td></tr>
+    <tr><td>64</td><td>GET</td><td>/matches/{id}/tactical-board</td></tr>
+    <tr><td>65</td><td>PUT</td><td>/matches/{id}/tactical-board</td></tr>
+    <tr><td>66</td><td>GET</td><td>/dashboard</td></tr>
+    <tr><td>67</td><td>GET</td><td>/reports/athlete</td></tr>
+    <tr><td>68</td><td>GET</td><td>/reports/compare</td></tr>
+    <tr><td>69</td><td>GET</td><td>/reports/match/{matchId}</td></tr>
+    <tr><td>70</td><td>POST</td><td>/reports/pdf</td></tr>
+  </table>
+
+  <h3>Ordem sugerida para ligar o front</h3>
+  <ol>
+    <li>Login, sessão e logout. Sem isso nenhuma tela autenticada segura.</li>
+    <li>Atletas, quadras, câmeras e partidas. A agenda passa a gravar de verdade.</li>
+    <li>Publicação e portal do atleta. O atleta só lê o que foi liberado.</li>
+    <li>Vídeo, job e callback. A análise deixa de ser mock.</li>
+    <li>Eventos, revisão, estatísticas, movimento e quedas.</li>
+    <li>Dashboard, evolução, relatórios e PDF.</li>
+    <li>Preferências e notificações.</li>
+  </ol>
+  <p class="small">Este contrato descreve o que o front de novembro de 2026 já exibe e o que falta no servidor para a análise e o login deixarem de ser demonstrativos. Não inclui cobrança, multiarena além do treinador dono dos dados, nem o modelo interno da rede neural.</p>
+</section>
+
+</body>
+</html>
