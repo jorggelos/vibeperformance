@@ -1,9 +1,21 @@
 import type { NextConfig } from "next";
 
+const pages = process.env.GITHUB_PAGES === "true";
+const basePath = "/vibeperformance";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  ...(pages
+    ? {
+        output: "export" as const,
+        basePath,
+        assetPrefix: basePath,
+        trailingSlash: true,
+        images: { unoptimized: true },
+      }
+    : {
+        cacheComponents: true,
+        partialPrefetching: true,
+      }),
   turbopack: {
     rules: {
       "*.css": {
