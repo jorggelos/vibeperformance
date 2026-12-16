@@ -4,6 +4,9 @@ const pages = process.env.GITHUB_PAGES === "true";
 const basePath = "/vibeperformance";
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_BASE_PATH: pages ? basePath : "",
+  },
   ...(pages
     ? {
         output: "export" as const,

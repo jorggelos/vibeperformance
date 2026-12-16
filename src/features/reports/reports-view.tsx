@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/format";
+import { publicAsset } from "@/lib/utils";
 import { aggregateStats, athleteById, matchesInPeriod, periodStart, scoreLabel, statsOfAthlete, statsOfMatch } from "@/services/metrics";
 import { evolutionInsights } from "@/services/insights";
 import { useApp } from "@/providers/app-provider";
 import { Download } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -77,7 +77,7 @@ export function ReportsView() {
         </NativeSelect>
       </div>
       <div className="print-area">
-        <Image src="/brand/logo-wordmark.png" alt="Vibe Performance" width={240} height={68} className="mb-4 hidden h-12 w-auto print:block" />
+        <img src={publicAsset("/brand/logo-wordmark.png")} alt="Vibe Performance" width={240} height={68} className="mb-4 hidden h-12 w-auto print:block" />
         <Tabs defaultValue="individual">
           <TabsList className="no-print">
             <TabsTrigger value="individual">Individual</TabsTrigger>

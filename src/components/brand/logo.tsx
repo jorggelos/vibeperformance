@@ -1,5 +1,4 @@
-import { cn } from "@/lib/utils";
-import Image from "next/image";
+import { cn, publicAsset } from "@/lib/utils";
 
 interface BrandLockupProps {
   compact?: boolean;
@@ -11,12 +10,11 @@ interface BrandLockupProps {
 export function BrandLockup({ compact = false, large = false, className, markClassName }: BrandLockupProps) {
   return (
     <div className={cn("flex items-center", large ? "gap-4" : "gap-2.5", className)}>
-      <Image
-        src="/brand/logo-mark.png"
+      <img
+        src={publicAsset("/brand/logo-mark.png")}
         alt=""
         width={large ? 256 : 40}
         height={large ? 256 : 40}
-        priority
         className={cn("object-contain", large ? "size-24" : "size-9", markClassName)}
       />
       {compact ? null : (
